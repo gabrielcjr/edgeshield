@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: edgeshield
-          image: gacarneirojrx/edgeshield:75b41453d59e4868cd99bee6213b75f3665ef784
+          image: gacarneirojrx/edgeshield:1bf4cb63eee4582a51ec5d2b882e59dce414b453
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
