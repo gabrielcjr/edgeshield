@@ -57,3 +57,33 @@ async def test_rfc_7807_problem_details_when_rate_limit_exceeded(async_client, t
     assert body["status"] == 429
     assert body["type"] == "https://edgeshield.internal/errors/rate-limit-exceeded"
     assert "retry_after_seconds" in body
+
+
+def test_extract_client_ip_ignores_spoofed_headers():
+    from starlette.requests import Request
+    from src.core.policies import ClientIdentityExtractor
+
+    def make_req(headers: dict[str, str]) -> Request:
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+            "client": ("10.42.0.1", 12345),
+        }
+        return Request(scope)
+
+    # X-Real-IP takes precedence over spoofed CF-Connecting-IP and X-Forwarded-For
+    req = make_req({
+        "x-real-ip": "203.0.113.50",
+        "cf-connecting-ip": "127.0.0.1",
+        "x-forwarded-for": "127.0.0.1, 203.0.113.50",
+    })
+    assert ClientIdentityExtractor.extract_client_ip(req) == "203.0.113.50"
+
+    # Without X-Real-IP, rightmost X-Forwarded-For wins over spoofed leftmost IP
+    req2 = make_req({
+        "cf-connecting-ip": "127.0.0.1",
+        "x-forwarded-for": "127.0.0.1, 198.51.100.77",
+    })
+    assert ClientIdentityExtractor.extract_client_ip(req2) == "198.51.100.77"

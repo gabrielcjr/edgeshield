@@ -26,18 +26,18 @@ class ClientIdentityExtractor:
 
     @staticmethod
     def extract_client_ip(request: Request) -> str:
-        """Extracts the true client IP from standard proxy headers."""
-        # 1. Cloudflare header
-        cf_ip = request.headers.get("cf-connecting-ip")
-        if cf_ip:
-            return cf_ip.strip()
+        """Extracts the true client IP from trusted proxy headers."""
+        # 1. X-Real-IP (overwritten by edge Nginx with $remote_addr)
+        x_real_ip = request.headers.get("x-real-ip")
+        if x_real_ip and x_real_ip.strip():
+            return x_real_ip.strip()
 
-        # 2. X-Forwarded-For (leftmost is original client)
+        # 2. X-Forwarded-For (rightmost is appended by the trusted edge proxy)
         x_forwarded_for = request.headers.get("x-forwarded-for")
         if x_forwarded_for:
-            parts = [p.strip() for p in x_forwarded_for.split(",")]
-            if parts and parts[0]:
-                return parts[0]
+            parts = [p.strip() for p in x_forwarded_for.split(",") if p.strip()]
+            if parts:
+                return parts[-1]
 
         # 3. Direct client host
         if request.client and request.client.host:
